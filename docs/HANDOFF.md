@@ -42,3 +42,11 @@
 ## 待辦與交接注意事項
 - 轉正式版（摘 `Beta`）前須補齊其餘 16 語介面文字並完成 `PERSONA-QA.md` 實機／假人驗貨。
 - 每年底／過 `LAW_META.reviewDue`（`2027-01-01`）須依 `post.at` 最新公告更新 `calc.js` 費率常數與 `taxYear`。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T17:40:57.114Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/at-post-paket（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/at-post-paket/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs at-post-paket --sync --queue` 投遞至 `webApps` 待合批收錄。
