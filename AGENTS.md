@@ -22,4 +22,7 @@
 
 ## 本專案特有需求
 
-由接手 AI 依需求填入。
+- **地區分類**：**(A) 類硬法規／硬格式地區限定 App**（`data-region="AT"`，奧地利／Austria）。
+- **法規與費率常數**：`calc.js` 導出 `LAW_META`（`region: 'AT'`, `taxYear: '2025-2026'`, `effectiveFrom: '2025-05-01'`, `reviewDue: '2027-01-01'`, `authority: 'Österreichische Post AG'`, `officialUrl: 'https://www.post.at/p/a/tarife-uebersicht'`）。超過 `reviewDue` 時顯示低調黃色警示條 `#reviewBanner`，仍保持開放試算。
+- **語系政策（R127）**：`v001 · Beta` 階段採雙語 `[de, en]`（首選不支援回退 `en`），`#language` 收折進「？」頂端。摘除 `Beta` 轉正式版時須補齊全 18 語 UI（`tools/directory-names.json` 已提前補齊 18 語）。
+- **核心規則**：奧地利郵政國內（Inland AT）`Brief S/M`、`Päckchen S/M`（註明國內相當於德國 Brief L）、`Paketmarke Online PM45 / PM70 / PM120`（最長邊＋最短邊）、`Express PM` 與 `Filiale` 臨櫃重量級距比對；全程整數 mm／g／EUR 分運算與 `Date.UTC()` 日期比對。

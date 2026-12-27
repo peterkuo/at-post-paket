@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="de" data-region="AT">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="at-post-paket — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Calculate Austrian Post (Österreichische Post) domestic Brief S/M, Päckchen S/M, and Paketmarke PM45/PM70/PM120 tariffs by longest + shortest side. 100% local and offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="at-post-paket">
-  <meta property="og:description" content="at-post-paket — a simple offline counter for phones, tablets and desktops.">
-  <title>at-post-paket</title>
+  <meta property="og:title" content="Austrian Post Size &amp; Rate (AT)">
+  <meta property="og:description" content="Austrian Post domestic Brief S/M, Päckchen S/M, and Paketmarke PM45/PM70/PM120 size &amp; tariff calculator. Compare online vs. branch counter rates.">
+  <title>Austrian Post Size &amp; Rate (AT)</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -25,58 +26,264 @@
 </head>
 <body>
   <main>
-    <header>
-      <strong dir="ltr">at-post-paket</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+    <header class="app-header">
+      <div class="brand">
+        <strong id="appTitle" data-text="appTitle">Post Tarif &amp; Maße</strong>
+        <span class="region-pill" dir="ltr">AT</span>
+        <small class="meta-ver" dir="ltr"><span id="version"></span> · Beta <span class="byline">by TaiOne</span></small>
+      </div>
+      <button id="help" type="button" aria-label="Hilfe &amp; Einstellungen" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
-  </main>
-  <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
-      <button id="close" aria-label="Close">×</button>
-    </form>
-    <div class="lang-row">
-      <label for="language" data-text="language">Language</label>
-      <select id="language" aria-label="Language"></select>
+
+    <aside id="reviewBanner" class="review-banner" role="status" hidden>
+      <svg class="banner-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <span data-text="reviewBannerText"></span>
+    </aside>
+
+    <nav class="tabs" role="tablist" aria-label="Ansichten">
+      <button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="panelCalc" data-text="tabCalc">Rechner</button>
+      <button id="tabTable" type="button" role="tab" aria-selected="false" aria-controls="panelTable" data-text="tabTable">Tariftabelle</button>
+    </nav>
+
+    <div class="workspace">
+      <section id="panelCalc" class="panel left-col is-active" aria-labelledby="tabCalc">
+        <!-- Mobile sticky live summary (hidden on desktop >=960px where right column is visible) -->
+        <div id="mobileVerdictBar" class="mobile-verdict" aria-live="polite">
+          <div class="mv-left">
+            <span id="mvBadge" class="mv-badge">PM 45</span>
+            <span id="mvFormula" class="mv-formula tabular" dir="ltr">L+K 42,0 cm</span>
+          </div>
+          <strong id="mvPrice" class="mv-price tabular" dir="ltr">5,21 €</strong>
+        </div>
+
+        <div class="card input-card">
+          <div class="preset-bar" role="group" aria-labelledby="presetsLabel">
+            <span id="presetsLabel" class="sr-only" data-text="presetsLabel">Beispiele</span>
+            <button id="presetLetter" type="button" class="chip-btn" data-preset="letter" data-text="presetLetter">Brief S (18 g)</button>
+            <button id="presetBook" type="button" class="chip-btn" data-preset="book" data-text="presetBook">Buch (3 cm)</button>
+            <button id="presetShoebox" type="button" class="chip-btn is-selected" data-preset="shoebox" data-text="presetShoebox">Schuhkarton</button>
+            <button id="presetMedium" type="button" class="chip-btn" data-preset="medium" data-text="presetMedium">Paket PM 70</button>
+            <button id="resetBtn" type="button" class="chip-btn chip-reset" data-text="resetBtn">Zurücksetzen</button>
+          </div>
+
+          <div class="sec-head">
+            <h1 class="card-title" data-text="dimsTitle">Maße &amp; Gewicht</h1>
+            <div class="unit-switches">
+              <div class="seg-mini" role="group" aria-labelledby="unitDimLabel">
+                <span id="unitDimLabel" class="sr-only" data-text="unitDimLabel">Maßeinheit</span>
+                <button id="unitCm" type="button" class="seg-mini-btn is-selected" dir="ltr">cm</button>
+                <button id="unitMm" type="button" class="seg-mini-btn" dir="ltr">mm</button>
+              </div>
+              <div class="seg-mini" role="group" aria-labelledby="unitWeightLabel">
+                <span id="unitWeightLabel" class="sr-only" data-text="unitWeightLabel">Gewichtseinheit</span>
+                <button id="unitKg" type="button" class="seg-mini-btn is-selected" dir="ltr">kg</button>
+                <button id="unitG" type="button" class="seg-mini-btn" dir="ltr">g</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="dim-grid">
+            <label class="field">
+              <span data-text="lengthLabel">Länge</span>
+              <span class="input-unit-wrap">
+                <input id="inputLength" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr">
+                <span class="unit-tag dim-unit-tag" dir="ltr">cm</span>
+              </span>
+            </label>
+            <label class="field">
+              <span data-text="widthLabel">Breite</span>
+              <span class="input-unit-wrap">
+                <input id="inputWidth" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr">
+                <span class="unit-tag dim-unit-tag" dir="ltr">cm</span>
+              </span>
+            </label>
+            <label class="field">
+              <span data-text="heightLabel">Höhe</span>
+              <span class="input-unit-wrap">
+                <input id="inputHeight" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr">
+                <span class="unit-tag dim-unit-tag" dir="ltr">cm</span>
+              </span>
+            </label>
+            <label class="field">
+              <span data-text="weightLabel">Gewicht</span>
+              <span class="input-unit-wrap">
+                <input id="inputWeight" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr">
+                <span id="weightUnitTag" class="unit-tag" dir="ltr">kg</span>
+              </span>
+            </label>
+          </div>
+
+          <div class="speed-row">
+            <span id="speedLabel" class="row-label" data-text="speedLabel">Zustellung</span>
+            <div class="seg-switch" role="group" aria-labelledby="speedLabel">
+              <button id="speedStandard" type="button" class="seg-btn is-selected" data-text="speedStandard">Standard (10 kg)</button>
+              <button id="speedExpress" type="button" class="seg-btn" data-text="speedExpress">Express (31,5 kg)</button>
+            </div>
+          </div>
+
+          <details id="optionsSec" class="options-sec">
+            <summary data-text="optionsSummary">Zusatzoptionen &amp; Form (optional)</summary>
+            <div class="options-body">
+              <div class="opt-row">
+                <span id="shapeLabel" class="row-label" data-text="shapeLabel">Sendungsform</span>
+                <div class="seg-switch" role="group" aria-labelledby="shapeLabel">
+                  <button id="shapeBox" type="button" class="seg-btn is-selected" data-text="shapeBox">Quader / Kuvert</button>
+                  <button id="shapeTube" type="button" class="seg-btn" data-text="shapeTube">Rolle / Zylinder</button>
+                </div>
+              </div>
+              <label class="check-row">
+                <input id="optPremium" type="checkbox">
+                <span data-text="premiumCheck">Brief / Päckchen Premium E+1 (+0,90 €)</span>
+              </label>
+              <label class="field opt-select-field">
+                <span data-text="registeredLabel">Einschreiben (Brief / Päckchen)</span>
+                <select id="optRegistered">
+                  <option value="none" data-text="regNone">Ohne Einschreiben</option>
+                  <option value="simple" data-text="regSimple">Einschreiben Einfach (+2,50 €)</option>
+                  <option value="signed" data-text="regSigned">Einschreiben mit Unterschrift (+3,50 €)</option>
+                </select>
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <p class="disclaimer desktop-disclaimer" data-text="disclaimer"></p>
+      </section>
+
+      <section id="panelTable" class="panel right-col" aria-labelledby="tabTable">
+        <div id="verdictCard" class="card verdict-card">
+          <div class="verdict-top">
+            <div class="verdict-heading-wrap">
+              <span class="verdict-kicker" data-text="verdictLabel">Günstigster passender Inland-Tarif</span>
+              <div class="verdict-title-row">
+                <h2 id="verdictTitle" class="verdict-title">Paketmarke PM 45</h2>
+                <span id="verdictBadge" class="region-badge" dir="ltr">PM 45</span>
+              </div>
+              <p id="verdictSub" class="verdict-sub"></p>
+            </div>
+            <div class="verdict-price-box">
+              <strong id="verdictPrice" class="verdict-price tabular" dir="ltr">5,21 €</strong>
+              <span id="verdictSavings" class="savings-pill tabular" hidden></span>
+            </div>
+          </div>
+
+          <div class="diagram-band">
+            <div class="svg-wrap" id="parcelSvgWrap" aria-hidden="true"></div>
+            <div class="meter-block">
+              <div class="meter-head">
+                <span data-text="formulaHeading">Paketmarken-Messprinzip: Längste + Kürzeste Seite</span>
+                <strong id="lsSumReadout" class="tabular" dir="ltr">42,0 cm</strong>
+              </div>
+              <div class="pm-track" aria-hidden="true">
+                <div id="pmFill" class="pm-fill"></div>
+                <span class="pm-tick tick-45"><i>45</i></span>
+                <span class="pm-tick tick-70"><i>70</i></span>
+                <span class="pm-tick tick-120"><i>120</i></span>
+              </div>
+              <div class="meter-meta">
+                <span id="headroomNote" class="tabular"></span>
+                <span id="filialeNote" class="tabular"></span>
+              </div>
+            </div>
+          </div>
+
+          <p id="briefLCallout" class="info-callout" data-text="briefLNote" hidden></p>
+
+          <div class="verdict-actions">
+            <button id="copySummaryBtn" type="button" class="btn-primary" data-text="copySummary">Ergebnis kopieren</button>
+            <button id="printBtn" type="button" class="btn-secondary" data-text="printBtn">Drucken / PDF</button>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-head">
+            <div>
+              <h2 class="card-subtitle" data-text="tableTitle">Alle Inland-Tarife im Vergleich</h2>
+              <p id="tableSub" class="muted-small"></p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="tariff-table">
+              <thead>
+                <tr>
+                  <th data-text="colTier">Produkt / Stufe</th>
+                  <th data-text="colLimits">Max. Maße &amp; Gewicht</th>
+                  <th data-text="colStatus">Status</th>
+                  <th class="num" data-text="colPrice">Preis</th>
+                </tr>
+              </thead>
+              <tbody id="tariffBody"></tbody>
+            </table>
+          </div>
+          <p class="print-meta" data-text="printMeta"></p>
+        </div>
+
+        <p class="disclaimer mobile-disclaimer" data-text="disclaimer"></p>
+      </section>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Hilfe &amp; Einstellungen</h2>
+      <button id="close" aria-label="Schließen">×</button>
+    </form>
+
+    <div class="dialog-top-actions">
+      <label class="lang-row">
+        <span data-text="language">Sprache</span>
+        <select id="language" aria-label="Language"></select>
+      </label>
+      <button id="share" type="button" data-text="share">Tool teilen</button>
+    </div>
+
+    <div class="guide-body">
+      <h3 data-text="guideTitle">Messregeln Österreichische Post (AT)</h3>
+      <p data-text-html="guideRule1"></p>
+      <p data-text-html="guideRule2"></p>
+      <p data-text-html="guideRule3"></p>
+      <p class="disclaimer" data-text="disclaimer"></p>
+    </div>
+
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <button id="update" type="button" data-text="checkUpdate" hidden>Nach Updates suchen und installieren</button>
     <p data-text="browserUpdates"></p>
     <span id="updateStatus" role="status"></span>
     <a id="offline" href="./offline.html" download="at-post-paket.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+      <span data-text="download">Offline-HTML herunterladen</span> <small dir="ltr">Ctrl+S · ⌘S</small>
     </a>
     <p data-text="downloadHelp"></p>
     <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <summary data-text="pastTitle">Versionsverlauf</summary>
+      <div class="current-version"><span data-text="pastCurrent">Aktuelle Version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
       <p data-text="pastHint"></p>
       <p id="versionNotice" role="status" hidden></p>
       <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Alle Versionen anzeigen</button>
     </details>
     <h3>iPhone / iPad</h3>
     <p data-text="installApple"></p>
     <h3>Android</h3>
     <p data-text="installAndroid"></p>
     <!-- /web:install -->
+
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
-        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=at-post-paket&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Weitere Apps von TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=at-post-paket&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Problem melden / Wunsch</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" hidden data-text="undo">Rückgängig</button>
+  </div>
 </body>
 </html>

@@ -9,6 +9,7 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const calc = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +20,20 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('(A) AT region-locked UI supports de and en with safe fallback', () => {
+  assert.deepEqual(Object.keys(messages).sort(), ['de', 'en']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-text(?:-[a-z]+)?="([^"]+)"/g)) {
+      assert.ok(t[field], lang + ' missing ' + field);
+    }
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['de-AT']), 'de');
+  assert.equal(detectLanguage(['de-DE']), 'de');
+  assert.equal(detectLanguage(['pl-PL', 'de-AT']), 'en');
+  assert.equal(detectLanguage(['zh-TW']), 'en');
+  assert.equal(detectLanguage([], 'de-AT'), 'de');
 });
 
 test('one portable file with same version and full license', () => {
@@ -107,9 +111,7 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -200,13 +202,12 @@ test('reserve extra space below the top inset', () => {
   assert.match(css, /--top-gap:\s*[1-9]\d*px/);
 });
 
-test('localized public directory names', t => {
+test('localized public directory names (all 18 languages)', () => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
-  if (Object.values(names).every(name => name === '')) {
-    return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
-  }
-  validateDirectoryNames(names);
+  assert.deepEqual(Object.keys(names).sort(), [
+    'ar', 'bn', 'de', 'en', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'pt', 'ru', 'th', 'tr', 'vi', 'zh-CN', 'zh-TW'
+  ]);
+  validateDirectoryNames(names, 'at-post-paket');
 });
 
 test('browser launches advance independently from installed windows, including offline retries',async()=>{
@@ -369,4 +370,84 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     const wired = new RegExp(`(['"\`#])${escaped}\\b`).test(scripts);
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
+});
+
+test('LAW_META and Date.UTC reviewDue expiry check (R130)', () => {
+  assert.equal(calc.LAW_META.region, 'AT');
+  assert.equal(calc.LAW_META.taxYear, '2025-2026');
+  assert.ok(calc.LAW_META.effectiveFrom && calc.LAW_META.reviewDue);
+  assert.ok(calc.LAW_META.authority && calc.LAW_META.officialUrl.startsWith('https://'));
+  assert.equal(calc.isTariffReviewDue(new Date(Date.UTC(2026, 11, 31))), false);
+  assert.equal(calc.isTariffReviewDue(new Date(Date.UTC(2027, 0, 1))), false);
+  assert.equal(calc.isTariffReviewDue(new Date(Date.UTC(2027, 0, 2))), true);
+});
+
+test('Austrian Post Brief, Päckchen, and Paketmarke PM45/PM70/PM120 integer math', () => {
+  // Brief S: <= 235x162x5 mm, <= 20g -> 100 cents
+  let r = calc.evaluateShipment({ lengthMm: 220, widthMm: 110, heightMm: 3, weightG: 20 });
+  assert.equal(r.recommended.id, 'brief_s');
+  assert.equal(r.recommended.totalCents, 100);
+
+  // Brief M: <= 235x162x5 mm, 21..75g -> 155 cents
+  r = calc.evaluateShipment({ lengthMm: 235, widthMm: 162, heightMm: 5, weightG: 75 });
+  assert.equal(r.recommended.id, 'brief_m');
+  assert.equal(r.recommended.totalCents, 155);
+
+  // Päckchen S (Brief L domestic equivalent): <= 353x250x30 mm, <= 2000g -> 310 cents
+  r = calc.evaluateShipment({ lengthMm: 353, widthMm: 250, heightMm: 30, weightG: 2000 });
+  assert.equal(r.recommended.id, 'paeckchen_s');
+  assert.equal(r.recommended.totalCents, 310);
+
+  // Päckchen S + Premium (+90) + Einschreiben Einfach (+250) -> 650 cents exact; PM 45 (521) is cheaper!
+  r = calc.evaluateShipment({ lengthMm: 240, widthMm: 170, heightMm: 20, weightG: 300, premium: true, registered: 'simple' });
+  const ps = r.tiers.find(t => t.id === 'paeckchen_s');
+  assert.equal(ps.baseCents + ps.addonCents, ps.totalCents);
+  assert.equal(ps.totalCents, 650);
+  assert.equal(r.recommended.id, 'pm45');
+  assert.equal(r.recommended.totalCents, 521);
+
+  // Päckchen M tube: L+B+H <= 900 mm, max side <= 500 mm, <= 2000g -> 465 cents
+  r = calc.evaluateShipment({ lengthMm: 450, widthMm: 100, heightMm: 100, weightG: 900, shape: 'tube' });
+  assert.equal(r.recommended.id, 'paeckchen_m');
+  assert.equal(r.recommended.totalCents, 465);
+
+  // Päckchen M wins at <=2kg & L+B+H<=90cm; PM 45 wins at >2kg (2500g) & L+K=450mm -> 521 cents, saves vs Filiale 925 cents (4kg)
+  r = calc.evaluateShipment({ lengthMm: 300, widthMm: 200, heightMm: 150, weightG: 1800 });
+  assert.equal(r.recommended.id, 'paeckchen_m');
+  assert.equal(r.recommended.totalCents, 465);
+
+  r = calc.evaluateShipment({ lengthMm: 300, widthMm: 200, heightMm: 150, weightG: 2500 });
+  assert.equal(r.lsSumMm, 450);
+  assert.equal(r.recommended.id, 'pm45');
+  assert.equal(r.recommended.totalCents, 521);
+  assert.equal(r.filialeSavingsCents, 925 - 521);
+
+  // PM 45 -> PM 70 boundary: longest + shortest = 451 mm -> 783 cents
+  r = calc.evaluateShipment({ lengthMm: 301, widthMm: 200, heightMm: 150, weightG: 2500 });
+  assert.equal(r.lsSumMm, 451);
+  assert.equal(r.recommended.id, 'pm70');
+  assert.equal(r.recommended.totalCents, 783);
+
+  // PM 70 -> PM 120 boundary: longest + shortest = 701 mm -> 1047 cents
+  r = calc.evaluateShipment({ lengthMm: 500, widthMm: 300, heightMm: 201, weightG: 5000 });
+  assert.equal(r.lsSumMm, 701);
+  assert.equal(r.recommended.id, 'pm120');
+  assert.equal(r.recommended.totalCents, 1047);
+
+  // Express PM 45 up to 31.5 kg -> 1124 cents
+  r = calc.evaluateShipment({ lengthMm: 300, widthMm: 200, heightMm: 150, weightG: 25000, speed: 'express' });
+  assert.equal(r.recommended.id, 'pm45_express');
+  assert.equal(r.recommended.totalCents, 1124);
+
+  // Over 1200 mm -> Sperrgut (within Gurtmaß 360 cm)
+  r = calc.evaluateShipment({ lengthMm: 800, widthMm: 500, heightMm: 410, weightG: 12000 });
+  assert.equal(r.recommended, null);
+  assert.equal(r.isSperrgut, true);
+  assert.equal(r.withinGurtmass, true);
+
+  // Over Gurtmaß 360 cm -> withinGurtmass false
+  r = calc.evaluateShipment({ lengthMm: 1800, widthMm: 600, heightMm: 500, weightG: 12000 });
+  assert.equal(r.recommended, null);
+  assert.equal(r.isSperrgut, true);
+  assert.equal(r.withinGurtmass, false);
 });

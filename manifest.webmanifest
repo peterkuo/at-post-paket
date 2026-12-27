@@ -1,7 +1,7 @@
 {
-  "name": "at-post-paket",
-  "short_name": "at-post-paket",
-  "lang": "en",
+  "name": "Austrian Post Size & Rate",
+  "short_name": "AT Post Rate",
+  "lang": "de",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
