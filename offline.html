@@ -934,6 +934,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Preserve compact visuals while reserving a 44px touch target. */
+.seg-mini-btn { min-width: 44px; margin-block: 6px; }
+.seg-mini-btn::after { inset: calc(50% - 22px) -1px; }
+.seg-mini { column-gap: 2px; }
 </style>
 </head>
 <body>
@@ -1198,7 +1203,7 @@ SOFTWARE.</pre></details>
     <button id="toastUndo" type="button" class="toast-undo" hidden data-text="undo">Rückgängig</button>
   </div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';

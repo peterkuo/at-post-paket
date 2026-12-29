@@ -920,3 +920,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Preserve compact visuals while reserving a 44px touch target. */
+.seg-mini-btn { min-width: 44px; margin-block: 6px; }
+.seg-mini-btn::after { inset: calc(50% - 22px) -1px; }
+.seg-mini { column-gap: 2px; }
